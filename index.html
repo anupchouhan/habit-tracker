@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Habit Tracker</title>
+<style>
+  body { margin:0; font-family: Georgia, serif; background:#faf6ec; color:#1b2a4a; }
+  main { max-width:640px; margin:0 auto; padding:32px 20px 48px; }
+  h1 { margin:0 0 4px; font-size:2rem; }
+  p.sub { margin:0 0 24px; color:#4a5a7a; }
+  form { display:flex; gap:8px; margin-bottom:20px; }
+  input[type=text] { flex:1; padding:12px; border:2px solid #1b2a4a; border-radius:8px; background:#fffdf6; font-size:1rem; color:#1b2a4a; }
+  button { padding:12px 18px; border:none; border-radius:8px; background:#1b2a4a; color:#faf6ec; font-size:1rem; cursor:pointer; }
+  button:hover { background:#2a3f6e; }
+  .habit { display:flex; align-items:center; gap:12px; background:#fffdf6; border:1px solid #e3dcc6; border-radius:10px; padding:14px 16px; margin-bottom:10px; }
+  .habit input[type=checkbox] { width:22px; height:22px; accent-color:#1b2a4a; cursor:pointer; }
+  .habit .name { flex:1; font-size:1.05rem; }
+  .habit.done .name { text-decoration:line-through; color:#8a94a8; }
+  .streak { font-size:.9rem; background:#1b2a4a; color:#faf6ec; border-radius:999px; padding:4px 12px; white-space:nowrap; }
+  .remove { background:none; color:#8a94a8; padding:4px 8px; font-size:1.1rem; }
+  .remove:hover { background:none; color:#b03030; }
+  .empty { color:#8a94a8; text-align:center; padding:24px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Habit Tracker</h1>
+  <p class="sub">Add a habit, tick it off each day, and watch your streak grow. Your data is saved in this browser.</p>
+  <form id="add-form">
+    <input type="text" id="habit-input" placeholder="e.g. Read 10 pages" maxlength="80" required>
+    <button type="submit">Add habit</button>
+  </form>
+  <div id="habit-list"></div>
+</main>
+<script>
+  var KEY = 'habit-tracker-v1';
+  function todayKey(d) {
+    d = d || new Date();
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; }
+  }
+  function save(habits) { localStorage.setItem(KEY, JSON.stringify(habits)); }
+  function streak(habit) {
+    var count = 0, d = new Date();
+    if (!habit.days[todayKey(d)]) d.setDate(d.getDate() - 1);
+    while (habit.days[todayKey(d)]) { count++; d.setDate(d.getDate() - 1); }
+    return count;
+  }
+  function render() {
+    var habits = load(), list = document.getElementById('habit-list'), today = todayKey();
+    list.innerHTML = '';
+    if (!habits.length) {
+      list.innerHTML = '<p class="empty">No habits yet. Add your first one above.</p>';
+      return;
+    }
+    habits.forEach(function (habit, i) {
+      var row = document.createElement('div');
+      row.className = 'habit' + (habit.days[today] ? ' done' : '');
+      var box = document.createElement('input');
+      box.type = 'checkbox'; box.checked = !!habit.days[today];
+      box.title = 'Done today';
+      box.addEventListener('change', function () {
+        var h = load();
+        if (box.checked) h[i].days[today] = true; else delete h[i].days[today];
+        save(h); render();
+      });
+      var name = document.createElement('span');
+      name.className = 'name'; name.textContent = habit.name;
+      var badge = document.createElement('span');
+      var s = streak(habit);
+      badge.className = 'streak';
+      badge.textContent = s + (s === 1 ? ' day streak' : ' day streak');
+      var remove = document.createElement('button');
+      remove.className = 'remove'; remove.textContent = '\u00d7'; remove.title = 'Remove habit';
+      remove.addEventListener('click', function () {
+        var h = load(); h.splice(i, 1); save(h); render();
+      });
+      row.appendChild(box); row.appendChild(name); row.appendChild(badge); row.appendChild(remove);
+      list.appendChild(row);
+    });
+  }
+  document.getElementById('add-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var input = document.getElementById('habit-input'), name = input.value.trim();
+    if (!name) return;
+    var habits = load();
+    habits.push({ name: name, days: {} });
+    save(habits); input.value = ''; render();
+  });
+  render();
+</script>
+</body>
+</html>
